@@ -208,10 +208,10 @@ function Header() {
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Link className="brand" to="/" aria-label="Campofinder, inicio">
+        <a className="brand" href="/retro-sync.html" aria-label="Abrir Retro Sync">
           <img className="brand-logo" src="/imagenes/Campofinderlogo.png" alt="" />
           <span className="brand-name">campo<span>finder</span></span>
-        </Link>
+        </a>
         <button className="mobile-menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Abrir menú">
           <span /><span /><span />
         </button>
@@ -265,10 +265,10 @@ function LogoutPage() {
 function Footer() {
   return (
     <footer className="site-footer">
-      <Link className="brand brand-footer" to="/">
+      <a className="brand brand-footer" href="/retro-sync.html" aria-label="Abrir Retro Sync">
         <img className="brand-logo" src="/imagenes/Campofinderlogo.png" alt="" />
         <span className="brand-name">campo<span>finder</span></span>
-      </Link>
+      </a>
       <p>Más juego. Menos vueltas. © {new Date().getFullYear()} Campofinder</p>
       <Link to="/catalogo">Encuentra tu cancha <span aria-hidden="true">↗</span></Link>
     </footer>
@@ -777,7 +777,7 @@ function AuthPage({ mode }) {
       <div className="auth-visual">
         <img src="/imagenes/cancha1.png" alt="" />
         <div className="auth-visual-shade" />
-        <Link className="brand auth-brand" to="/"><img className="brand-logo" src="/imagenes/Campofinderlogo.png" alt="" /><span className="brand-name">campo<span>finder</span></span></Link>
+        <a className="brand auth-brand" href="/retro-sync.html" aria-label="Abrir Retro Sync"><img className="brand-logo" src="/imagenes/Campofinderlogo.png" alt="" /><span className="brand-name">campo<span>finder</span></span></a>
         <div className="auth-quote"><span className="eyebrow eyebrow-light">AQUÍ ARRANCA EL PARTIDO</span><p>“Lo mejor del juego<br />es todo lo que pasa<br /><em>cuando nos encontramos.</em>”</p></div>
         <span className="auth-credit">HECHO PARA JUGAR</span>
       </div>
