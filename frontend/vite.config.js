@@ -15,5 +15,11 @@ export default defineConfig({
   build: {
     outDir: path.resolve(rootDirectory, "dist"),
     emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        main: path.resolve(rootDirectory, "index.html"),
+        retroSync: path.resolve(rootDirectory, "retro-sync.html"),
+      },
+    },
   },
 });
