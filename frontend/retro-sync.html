@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0F172A">
+  <meta name="description" content="Experimento local de simulación y registro de sectores de una ruleta europea.">
+  <title>Sync · CW — Retro Sync</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0F172A;
+      --secondary: #131B2E;
+      --surface: #1E293B;
+      --raised: #26364B;
+      --border: #344155;
+      --amber: #D97706;
+      --gold: #F8D58B;
+      --green: #78D6A0;
+      --blue: #77B9EE;
+      --text: #E5EDF6;
+      --muted: #94A3B8;
+      --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-family: var(--mono);
+      background: var(--bg);
+      color: var(--text);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background:
+        radial-gradient(ellipse at 50% -18%, rgba(119,185,238,.12), transparent 54%),
+        var(--bg);
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .widget {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      width: min(1120px, calc(100vw - 44px));
+      height: min(840px, calc((100vw - 44px) * .75), calc(100vh - 44px));
+      min-height: 610px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: var(--secondary);
+      box-shadow: 0 28px 90px rgba(0,0,0,.34), inset 0 1px rgba(255,255,255,.025);
+    }
+
+    .widget::after {
+      position: absolute;
+      z-index: 5;
+      pointer-events: none;
+      inset: 0;
+      border-radius: inherit;
+      background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(0,0,0,.045) 4px);
+      content: "";
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(30,41,59,.72);
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-mark {
+      display: grid;
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border: 1px solid rgba(248,213,139,.48);
+      border-radius: 12px;
+      color: var(--gold);
+      background: #2A1F11;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -2px;
+      box-shadow: inset 0 0 18px rgba(217,119,6,.12);
+    }
+
+    .brand-copy { min-width: 0; }
+    .brand-name { color: var(--text); font-size: 13px; font-weight: 800; letter-spacing: .12em; }
+    .brand-extension {
+      margin-top: 4px;
+      overflow: hidden;
+      color: var(--gold);
+      font-size: 9px;
+      letter-spacing: .045em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .header-status, .indicators { display: flex; align-items: center; gap: 14px; }
+    .indicators { color: var(--muted); font-size: 10px; white-space: nowrap; }
+    .indicator { display: inline-flex; align-items: center; gap: 6px; }
+    .network-dot, .state-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px currentColor; }
+    .network-dot.offline { color: #F28C8C; background: #F28C8C; }
+    .state-dot { color: var(--green); }
+    .state-dot.spinning { color: var(--amber); background: var(--amber); animation: pulse 1s ease-in-out infinite; }
+    .state-dot.stopping { color: var(--gold); background: var(--gold); }
+    .state-label { color: var(--green); font-size: 10px; letter-spacing: .09em; }
+    .state-label.spinning { color: var(--gold); }
+    .state-label.stopping { color: var(--gold); }
+
+    .icon-button, .send-button, .add-button {
+      display: inline-grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color .16s ease, background .16s ease, transform .16s ease;
+    }
+
+    .icon-button {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .icon-button:hover, .add-button:hover { border-color: #66758a; background: var(--raised); color: var(--text); }
+    .icon-button:active, .send-button:active, .add-button:active { transform: scale(.96); }
+
+    .content {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 250px;
+      flex: 1;
+      min-height: 0;
+      gap: 14px;
+      padding: 14px;
+    }
+
+    .conversation, .side-panel { min-width: 0; min-height: 0; }
+    .conversation {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: rgba(15,23,42,.53);
+    }
+
+    .conversation-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 15px;
+      border-bottom: 1px solid rgba(52,65,85,.72);
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .11em;
+    }
+
+    .conversation-head strong { color: var(--text); font-size: 11px; font-weight: 650; letter-spacing: .04em; }
+    .chat-stream { display: flex; flex: 1; flex-direction: column; gap: 10px; overflow: auto; padding: 15px; scrollbar-color: #344155 transparent; scrollbar-width: thin; }
+    .empty-chat { margin: auto; max-width: 290px; color: #8391a5; font-size: 11px; line-height: 1.8; text-align: center; }
+    .message { max-width: min(86%, 440px); animation: appear .2s ease-out both; }
+    .message.user { align-self: flex-end; }
+    .message.system { align-self: flex-start; }
+    .message-label { margin: 0 0 4px 4px; color: #8190a4; font-size: 9px; letter-spacing: .08em; }
+    .message.user .message-label { margin-right: 4px; text-align: right; }
+    .bubble {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 13px 13px 13px 4px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11px;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    .message.user .bubble { border-color: rgba(119,185,238,.24); border-radius: 13px 13px 4px 13px; background: #1C3044; }
+    .message-time { margin: 4px 4px 0; color: #728198; font-size: 9px; }
+    .message.user .message-time { text-align: right; }
+    .checks { color: var(--blue); letter-spacing: -4px; padding-right: 4px; }
+    .message.system .bubble strong { color: var(--gold); font-weight: 650; }
+    .message.system .bubble .hit { color: var(--green); }
+    .message.system .bubble .miss { color: #F28C8C; }
+
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px;
+      border-top: 1px solid var(--border);
+      background: rgba(30,41,59,.75);
+    }
+    .add-button {
+      flex: 0 0 36px;
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 19px;
+    }
+    .message-input {
+      width: 100%;
+      min-width: 0;
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      outline: none;
+      background: #101827;
+      color: var(--text);
+      font-size: 11px;
+    }
+    .message-input::placeholder { color: #728198; }
+    .message-input:focus { border-color: #52627a; }
+    .send-button {
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      border-color: #98600e;
+      border-radius: 12px;
+      background: #5B390D;
+      color: var(--gold);
+      font-size: 15px;
+    }
+    .send-button:hover { background: #71480f; }
+
+    .side-panel { display: flex; flex-direction: column; gap: 11px; overflow: auto; scrollbar-width: thin; }
+    .sector-card {
+      padding: 14px;
+      border: 1px solid rgba(217,119,6,.35);
+      border-radius: 16px;
+      background: #2A1F11;
+      box-shadow: inset 0 0 26px rgba(217,119,6,.05);
+    }
+    .section-label { color: var(--muted); font-size: 9px; letter-spacing: .1em; }
+    .sector-card .section-label { color: #D9B77D; line-height: 1.7; }
+    .sector-source { margin-top: 4px; color: #AE8A53; font-size: 9px; }
+    .sector-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-top: 12px; }
+    .sector-slot {
+      display: grid;
+      min-height: 39px;
+      place-items: center;
+      border: 1px solid rgba(248,213,139,.17);
+      border-radius: 9px;
+      background: rgba(15,23,42,.55);
+      color: #C0AD8A;
+      font-size: 12px;
+    }
+    .sector-slot.center { border-color: rgba(248,213,139,.65); background: rgba(217,119,6,.2); color: var(--gold); font-size: 15px; font-weight: 750; box-shadow: 0 0 16px rgba(217,119,6,.1); }
+    .sector-placeholder { grid-column: 1 / -1; color: #AE8A53; font-size: 9px; line-height: 1.6; text-align: center; }
+
+    .wheel-card, .data-card, .stats-card {
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      background: rgba(30,41,59,.7);
+    }
+    .wheel-card { display: grid; grid-template-columns: 61px 1fr; align-items: center; gap: 10px; }
+    .wheel {
+      position: relative;
+      width: 59px;
+      height: 59px;
+      border: 1px solid #53627a;
+      border-radius: 50%;
+      background: radial-gradient(circle, #26364B 0 29%, #172338 31% 57%, #344155 58% 61%, #172338 63%);
+      transition: transform 1.2s cubic-bezier(.15,.55,.16,1);
+    }
+    .wheel::before { position: absolute; inset: 9px; border: 1px dashed rgba(148,163,184,.38); border-radius: 50%; content: ""; }
+    .wheel-ball {
+      position: absolute;
+      top: -3px;
+      left: calc(50% - 3px);
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 9px var(--gold);
+      transform-origin: 3px 32px;
+    }
+    .wheel-caption { margin-top: 5px; color: var(--muted); font-size: 9px; line-height: 1.55; }
+    .wheel-caption strong { color: var(--text); font-weight: 600; }
+    .data-card { padding: 12px; }
+    .data-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+    .data-heading .section-label { color: var(--text); letter-spacing: .05em; }
+    .data-count { color: #728198; font-size: 9px; white-space: nowrap; }
+    .number-list { display: flex; flex-wrap: wrap; gap: 5px; min-height: 22px; }
+    .number-pill { min-width: 27px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 7px; background: #172338; color: var(--gold); font-size: 10px; text-align: center; }
+    .number-pill.real { color: var(--blue); }
+    .list-empty { color: #728198; font-size: 9px; }
+    .stats-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+    .stats-main { color: var(--green); font-size: 18px; font-weight: 700; }
+    .stats-sub { margin-top: 3px; color: var(--muted); font-size: 9px; }
+    .chance { padding: 7px 8px; border: 1px solid var(--border); border-radius: 9px; color: var(--muted); font-size: 9px; line-height: 1.5; text-align: center; white-space: nowrap; }
+    .chance strong { color: var(--text); font-size: 11px; }
+
+    .bottomline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 17px 12px;
+      border-top: 1px solid rgba(52,65,85,.7);
+      color: #A98B58;
+      font-size: 9px;
+      letter-spacing: .035em;
+    }
+    .save-state { color: #76869a; text-align: right; }
+    .save-state.error { color: #F28C8C; }
+    .history {
+      position: absolute;
+      z-index: 8;
+      inset: 64px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      padding: 18px;
+      border: 1px solid #52627a;
+      border-radius: 16px;
+      background: rgba(19,27,46,.98);
+      box-shadow: 0 22px 65px rgba(0,0,0,.48);
+    }
+    .history[hidden] { display: none; }
+    .history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+    .history-head h2 { margin: 0; color: var(--text); font-size: 12px; letter-spacing: .1em; }
+    .history-list { overflow: auto; }
+    .history-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 10px 3px; border-top: 1px solid var(--border); color: var(--muted); font-size: 10px; }
+    .history-row strong { color: var(--text); font-weight: 600; }
+    .history-empty { color: var(--muted); font-size: 11px; }
+    .error-line { min-height: 15px; padding: 0 14px 4px; color: #F28C8C; font-size: 10px; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+
+    @keyframes pulse { 50% { opacity: .38; box-shadow: 0 0 2px currentColor; } }
+    @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 760px) {
+      body { display: block; padding: 10px; }
+      .widget { width: 100%; height: auto; min-height: calc(100vh - 20px); overflow: visible; border-radius: 18px; }
+      .topbar { align-items: flex-start; padding: 13px; }
+      .brand-mark { flex-basis: 34px; width: 34px; height: 34px; }
+      .brand-name { font-size: 11px; }
+      .brand-extension { max-width: 185px; font-size: 8px; }
+      .header-status { align-items: flex-end; flex-direction: column-reverse; gap: 7px; }
+      .indicators { gap: 9px; font-size: 9px; }
+      .header-status .icon-button { position: absolute; top: 81px; right: 14px; }
+      .content { grid-template-columns: minmax(0, 1fr); flex: initial; gap: 11px; padding: 11px; }
+      .conversation { min-height: 390px; }
+      .chat-stream { min-height: 270px; max-height: 50vh; }
+      .side-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+      .sector-card { grid-column: 1 / -1; }
+      .wheel-card { grid-column: 1 / -1; grid-template-columns: 61px 1fr; }
+      .stats-card { margin-top: 0; }
+      .bottomline { align-items: flex-start; flex-direction: column; gap: 5px; }
+      .save-state { text-align: left; }
+      .history { inset: 58px 9px 9px; }
+    }
+
+    @media (max-width: 390px) {
+      .indicators { gap: 6px; font-size: 8px; }
+      .header-status .icon-button { top: 77px; }
+      .side-panel { grid-template-columns: 1fr; }
+      .sector-card, .wheel-card { grid-column: auto; }
+      .conversation { min-height: 360px; }
+      .history-row { grid-template-columns: 1fr auto; }
+      .history-row span:last-child { grid-column: 1 / -1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="widget" aria-label="Experimento Retro Sync">
+    <header class="topbar">
+      <div class="brand" aria-label="Sync CW, Proyecto Retro Sync, experimento">
+        <div class="brand-mark" aria-hidden="true">S<span style="color:#D97706">·</span>CW</div>
+        <div class="brand-copy">
+          <div class="brand-name">SYNC · CW</div>
+          <div class="brand-extension">PROYECTO: RETRO SYNC (experimento)</div>
+        </div>
+      </div>
+      <div class="header-status">
+        <div class="indicators">
+          <span class="indicator"><i id="network-dot" class="network-dot" aria-hidden="true"></i><span id="network-label">RED</span></span>
+          <span class="indicator" id="clock">--:--:--</span>
+          <span class="indicator" id="battery" hidden></span>
+        </div>
+        <button id="history-toggle" class="icon-button" type="button" aria-label="Abrir historial" title="Historial">↺</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="conversation" aria-label="Chat privado">
+        <div class="conversation-head"><strong>CANAL PRIVADO</strong><span>ENCRIPTADO · LOCAL</span></div>
+        <div id="chat-stream" class="chat-stream" aria-live="polite"></div>
+        <div id="error-line" class="error-line" role="alert"></div>
+        <form id="composer" class="composer" autocomplete="off">
+          <button id="help-button" class="add-button" type="button" aria-label="Ayuda de comandos" title="Ayuda">+</button>
+          <label class="visually-hidden" for="message-input">Escribe «ok» para iniciar, «ok» otra vez para detener, o un número real del 0 al 36</label>
+          <input id="message-input" class="message-input" name="message" maxlength="160" placeholder="Escribe «ok» o un número real (0–36)…">
+          <button class="send-button" type="submit" aria-label="Enviar mensaje" title="Enviar">➤</button>
+        </form>
+      </section>
+
+      <aside class="side-panel" aria-label="Panel del experimento">
+        <section class="sector-card" aria-live="polite">
+          <div class="section-label">SECTOR PROYECTADO (5 NÚMEROS ALREDEDOR)</div>
+          <div id="sector-source" class="sector-source">SIN GIROS · ESPERANDO «OK»</div>
+          <div id="sector-slots" class="sector-slots">
+            <span class="sector-placeholder">El sector aparecerá al detener la simulación.</span>
+          </div>
+        </section>
+
+        <section class="wheel-card">
+          <div id="wheel" class="wheel" aria-label="Indicador de simulación">
+            <span class="wheel-ball" aria-hidden="true"></span>
+          </div>
+          <div>
+            <div class="section-label">ESTADO</div>
+            <div class="wheel-caption"><span id="state-dot" class="state-dot"></span> <strong id="state-label" class="state-label">LISTO</strong></div>
+            <div class="wheel-caption">SIMULACIÓN · PARÁMETROS ILUSTRATIVOS</div>
+          </div>
+        </section>
+
+        <section class="data-card">
+          <div class="data-heading"><span class="section-label">ÚLTIMOS SIMULADOS</span><span id="sim-count" class="data-count">0</span></div>
+          <div id="sim-list" class="number-list"><span class="list-empty">Sin resultados todavía</span></div>
+        </section>
+
+        <section class="data-card">
+          <div class="data-heading"><span class="section-label">ÚLTIMOS REALES</span><span id="real-count" class="data-count">0</span></div>
+          <div id="real-list" class="number-list"><span class="list-empty">Sin registros reales</span></div>
+        </section>
+
+        <section class="stats-card" aria-label="Estadísticas de aciertos">
+          <div><div class="stats-main" id="hit-count">0 / 0</div><div class="stats-sub">ACIERTOS / INTENTOS</div></div>
+          <div class="chance"><strong>13,5 %</strong><br>azar (5/37)</div>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="bottomline">
+      <span>Experimento: no predice una ruleta real</span>
+      <span id="save-state" class="save-state">HISTORIAL LOCAL</span>
+    </footer>
+
+    <section id="history" class="history" aria-label="Historial de giros" hidden>
+      <div class="history-head">
+        <h2>HISTORIAL DE SESIÓN</h2>
+        <button id="history-close" class="icon-button" type="button" aria-label="Cerrar historial">×</button>
+      </div>
+      <div id="history-list" class="history-list"></div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "retro-sync-cw-v1";
+      const WHEEL_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+      const $ = (selector) => document.querySelector(selector);
+      const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
+
+      function emptyState() {
+        return { messages: [], spins: [], realNumbers: [], currentSector: null, awaitingActual: false, attempts: 0, hits: 0 };
+      }
+
+      function validState(value) {
+        return value && Array.isArray(value.messages) && Array.isArray(value.spins)
+          && Array.isArray(value.realNumbers) && Number.isInteger(value.attempts)
+          && Number.isInteger(value.hits) && value.attempts >= 0 && value.hits >= 0
+          && value.hits <= value.attempts
+          && value.messages.every((message) => message && (message.role === "user" || message.role === "system")
+            && typeof message.text === "string" && typeof message.time === "string")
+          && value.spins.every((spin) => spin && typeof spin.id === "string"
+            && (spin.number === null || (Number.isInteger(spin.number) && spin.number >= 0 && spin.number <= 36)))
+          && value.realNumbers.every((number) => Number.isInteger(number) && number >= 0 && number <= 36)
+          && (value.currentSector === null || (value.currentSector
+            && Number.isInteger(value.currentSector.center) && value.currentSector.center >= 0 && value.currentSector.center <= 36
+            && Array.isArray(value.currentSector.numbers) && value.currentSector.numbers.length === 5));
+      }
+
+      let state = emptyState();
+      let storageError = "";
+      let status = "LISTO";
+      let activeSpin = null;
+      let lastSendAt = 0;
+      let currentError = "";
+      let historyOpen = false;
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (!validState(parsed)) throw new Error("El historial guardado tiene un formato no válido.");
+          state = { ...emptyState(), ...parsed };
+        }
+      } catch (error) {
+        storageError = error instanceof SyntaxError
+          ? "No se pudo leer el historial local: los datos están dañados."
+          : `No se pudo leer el historial local: ${error.message}`;
+        state = emptyState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          storageError = "";
+        } catch (error) {
+          storageError = `No se pudo guardar el historial local: ${error.message}`;
+        }
+      }
+
+      function addMessage(role, text, html) {
+        state.messages.push({ role, text, html: html || "", time: new Date().toISOString() });
+        if (state.messages.length > 500) state.messages.splice(0, state.messages.length - 500);
+        saveState();
+      }
+
+      function timeLabel(iso) {
+        const date = new Date(iso);
+        return Number.isNaN(date.getTime()) ? "--:--" : date.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+      }
+
+      function getSector(center) {
+        const index = WHEEL_ORDER.indexOf(center);
+        if (index < 0) throw new Error("No se encontró el número en la rueda europea.");
+        return [-2, -1, 0, 1, 2].map((offset) => WHEEL_ORDER[(index + offset + WHEEL_ORDER.length) % WHEEL_ORDER.length]);
+      }
+
+      function renderSector() {
+        const sector = state.currentSector;
+        $("#sector-source").textContent = sector
+          ? `${sector.source} · CENTRO ${sector.center} · ${timeLabel(sector.time)}`
+          : "SIN GIROS · ESPERANDO «OK»";
+        $("#sector-slots").innerHTML = sector
+          ? sector.numbers.map((number, index) => `<span class="sector-slot${index === 2 ? " center" : ""}">${number}</span>`).join("")
+          : '<span class="sector-placeholder">El sector aparecerá al detener la simulación.</span>';
+      }
+
+      function renderMessages() {
+        const stream = $("#chat-stream");
+        if (!state.messages.length) {
+          stream.innerHTML = '<div class="empty-chat">Canal listo.<br>Escribe <strong>ok</strong> o <strong>ya</strong> para lanzar la bola; repítelo para detener.</div>';
+          return;
+        }
+        stream.innerHTML = state.messages.map((message) => {
+          const user = message.role === "user";
+          const body = user ? escapeHtml(message.text) : (message.html || escapeHtml(message.text));
+          return `<article class="message ${user ? "user" : "system"}"><div class="message-label">${user ? "TÚ" : "SYNC · CW"}</div><div class="bubble">${body}</div><div class="message-time">${timeLabel(message.time)}${user ? ' <span class="checks" aria-label="Entregado y leído">✓✓</span>' : ""}</div></article>`;
+        }).join("");
+        stream.scrollTop = stream.scrollHeight;
+      }
+
+      function renderNumbers(selector, numbers, isReal) {
+        $(selector).innerHTML = numbers.length
+          ? numbers.map((number) => `<span class="number-pill${isReal ? " real" : ""}">${number}</span>`).join("")
+          : `<span class="list-empty">${isReal ? "Sin registros reales" : "Sin resultados todavía"}</span>`;
+      }
+
+      function renderHistory() {
+        const completed = state.spins.filter((spin) => Number.isInteger(spin.number)).slice().reverse();
+        $("#history-list").innerHTML = completed.length
+          ? completed.map((spin) => `<div class="history-row"><span><strong>Simulado ${spin.number}</strong> · ${spin.sector ? spin.sector.source : "SIM"}</span><span>${spin.actual === null || spin.actual === undefined ? "Pendiente" : `Real ${spin.actual}`}</span><span>${timeLabel(spin.endedAt || spin.startedAt)}</span></div>`).join("")
+          : '<p class="history-empty">Todavía no hay giros en el historial.</p>';
+        $("#history").hidden = !historyOpen;
+      }
+
+      function render() {
+        renderSector();
+        renderMessages();
+        const completed = state.spins.filter((spin) => Number.isInteger(spin.number));
+        renderNumbers("#sim-list", completed.slice(-5).reverse().map((spin) => spin.number), false);
+        renderNumbers("#real-list", state.realNumbers.slice(-5).reverse(), true);
+        $("#sim-count").textContent = `${Math.min(completed.length, 5)} / ${completed.length}`;
+        $("#real-count").textContent = `${Math.min(state.realNumbers.length, 5)} / ${state.realNumbers.length}`;
+        $("#hit-count").textContent = `${state.hits} / ${state.attempts}`;
+        $("#state-label").textContent = status;
+        $("#state-label").className = `state-label ${status === "GIRANDO" ? "spinning" : status === "DETENIENDO" ? "stopping" : ""}`;
+        $("#state-dot").className = `state-dot ${status === "GIRANDO" ? "spinning" : status === "DETENIENDO" ? "stopping" : ""}`;
+        $("#wheel").classList.toggle("spinning", status !== "LISTO");
+        $("#save-state").textContent = storageError || "HISTORIAL LOCAL";
+        $("#save-state").classList.toggle("error", Boolean(storageError));
+        $("#error-line").textContent = currentError;
+        renderHistory();
+      }
+
+      function addSystemMessage(text, html) {
+        addMessage("system", text, html);
+        render();
+      }
+
+      function startSpin() {
+        if (state.awaitingActual) {
+          addSystemMessage("Envía ahora el número real que salió (0–36) para registrar el resultado.");
+          return;
+        }
+        const startAngle = Math.random() * Math.PI * 2;
+        const speed = 9 + Math.random() * 7;
+        const spin = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, number: null, startedAt: new Date().toISOString(), endedAt: null, sector: null, actual: null, hit: null };
+        state.spins.push(spin);
+        if (state.spins.length > 500) state.spins.splice(0, state.spins.length - 500);
+        activeSpin = { spinId: spin.id, angle: startAngle, speed, lastFrame: performance.now(), stopStartAt: null };
+        status = "GIRANDO";
+        currentError = "";
+        saveState();
+        addSystemMessage("Bola en movimiento. Cuando quieras detenerla, envía «ok» o «ya» otra vez.");
+        render();
+        requestAnimationFrame(animateSpin);
+      }
+
+      function animateSpin(now) {
+        if (!activeSpin) return;
+        const elapsed = Math.min((now - activeSpin.lastFrame) / 1000, 0.05);
+        activeSpin.lastFrame = now;
+
+        if (status === "GIRANDO") {
+          activeSpin.angle += activeSpin.speed * elapsed;
+          activeSpin.speed = Math.max(5, activeSpin.speed - 0.12 * elapsed);
+        } else if (status === "DETENIENDO") {
+          const stopElapsed = (now - activeSpin.stopStartAt) / 1000;
+          const duration = activeSpin.stopDuration;
+          const seconds = Math.min(stopElapsed, duration);
+          activeSpin.angle = activeSpin.stopAngle + activeSpin.stopSpeed * seconds
+            - 0.5 * activeSpin.stopDeceleration * seconds * seconds;
+          if (stopElapsed >= duration) {
+            const pocketWidth = (2 * Math.PI) / WHEEL_ORDER.length;
+            const pocketIndex = Math.round(((activeSpin.angle % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)) / pocketWidth) % WHEEL_ORDER.length;
+            const simulated = WHEEL_ORDER[pocketIndex];
+            finishSpin(simulated);
+            return;
+          }
+        } else {
+          return;
+        }
+
+        const degrees = activeSpin.angle * 180 / Math.PI;
+        $("#wheel").style.transform = `rotate(${-degrees}deg)`;
+        $(".wheel-ball").style.transform = `rotate(${degrees}deg)`;
+        requestAnimationFrame(animateSpin);
+      }
+
+      function finishSpin(simulated) {
+        const spin = state.spins.find((item) => item.id === activeSpin.spinId);
+        if (!spin) throw new Error("No se encontró el lanzamiento activo.");
+        const sector = { center: simulated, source: "SIM", numbers: getSector(simulated), time: new Date().toISOString() };
+        spin.number = simulated;
+        spin.endedAt = new Date().toISOString();
+        spin.sector = sector;
+        state.currentSector = sector;
+        state.awaitingActual = true;
+        activeSpin = null;
+        status = "LISTO";
+        const sectorText = sector.numbers.join(", ");
+        addMessage("system", `Simulación detenida: la bola cayó en ${simulated}. Sector alrededor del resultado simulado: ${sectorText}. Envía el número real (0–36).`, `Simulación detenida: la bola cayó en <strong>${simulated}</strong>.<br>Sector alrededor del resultado simulado: <strong>${sectorText}</strong>.<br>Envía el número real (0–36).`);
+        saveState();
+        render();
+      }
+
+      function stopSpin() {
+        if (!activeSpin || status !== "GIRANDO") return;
+        status = "DETENIENDO";
+        currentError = "";
+        activeSpin.stopStartAt = performance.now();
+        activeSpin.stopAngle = activeSpin.angle;
+        activeSpin.stopSpeed = activeSpin.speed;
+        activeSpin.stopDuration = 1.2 + Math.random() * 0.45;
+        activeSpin.stopDeceleration = activeSpin.stopSpeed / activeSpin.stopDuration;
+        render();
+        requestAnimationFrame(animateSpin);
+      }
+
+      function recordReal(number) {
+        const sector = state.currentSector;
+        if (!sector || !state.awaitingActual) {
+          addSystemMessage("Primero inicia y detén un giro; después envía el número real (0–36).");
+          return;
+        }
+        const hit = sector.numbers.includes(number);
+        state.realNumbers.push(number);
+        if (state.realNumbers.length > 1000) state.realNumbers.splice(0, state.realNumbers.length - 1000);
+        state.attempts += 1;
+        if (hit) state.hits += 1;
+        state.awaitingActual = false;
+        const spin = [...state.spins].reverse().find((item) => item.sector && item.actual === null);
+        if (spin) {
+          spin.actual = number;
+          spin.hit = hit;
+        }
+        const outcome = hit ? "ACIerto".toUpperCase() : "FALLO";
+        const resultHtml = hit
+          ? `<span class="hit">${outcome}</span>: el ${number} está en el sector.`
+          : `<span class="miss">${outcome}</span>: el ${number} no está en el sector.`;
+        addMessage("system", `${outcome}: número real ${number}.`, resultHtml);
+        saveState();
+        currentError = "";
+        render();
+      }
+
+      function handleSubmit(event) {
+        event.preventDefault();
+        const input = $("#message-input");
+        const text = input.value.trim();
+        if (!text) {
+          currentError = "Escribe «ok», «ya» o un número real del 0 al 36.";
+          render();
+          input.focus();
+          return;
+        }
+        const now = Date.now();
+        if (now - lastSendAt < 600) return;
+        lastSendAt = now;
+        currentError = "";
+        addMessage("user", text);
+
+        if (/^(ok|ya)$/i.test(text)) {
+          if (status === "GIRANDO") stopSpin();
+          else if (status === "DETENIENDO") addSystemMessage("La bola ya se está deteniendo; espera el resultado.");
+          else startSpin();
+        } else if (/^\d+$/.test(text)) {
+          const number = Number(text);
+          if (number < 0 || number > 36) {
+            currentError = "Número no válido: la ruleta europea usa valores del 0 al 36.";
+            addSystemMessage("Número fuera de rango. Envía un entero del 0 al 36.");
+            render();
+          } else if (status !== "LISTO") {
+            currentError = "Espera a que termine el giro antes de enviar el número real.";
+            addSystemMessage("El giro aún está activo. Detén la simulación antes de registrar el resultado real.");
+          } else {
+            recordReal(number);
+          }
+        } else {
+          addSystemMessage("Comando no reconocido. Usa «ok» o «ya» para iniciar/detener, y luego envía un entero del 0 al 36.");
+        }
+        input.value = "";
+        input.focus();
+      }
+
+      function updateNetwork() {
+        const online = navigator.onLine;
+        $("#network-dot").classList.toggle("offline", !online);
+        $("#network-label").textContent = online ? "EN LÍNEA" : "SIN RED";
+      }
+
+      function updateClock() {
+        $("#clock").textContent = new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      }
+
+      async function updateBattery() {
+        if (!navigator.getBattery) return;
+        try {
+          const battery = await navigator.getBattery();
+          const showBattery = () => {
+            const element = $("#battery");
+            element.hidden = false;
+            element.textContent = `BAT ${Math.round(battery.level * 100)}%`;
+          };
+          showBattery();
+          battery.addEventListener("levelchange", showBattery);
+        } catch (error) {
+          $("#battery").hidden = true;
+        }
+      }
+
+      $("#composer").addEventListener("submit", handleSubmit);
+      $("#history-toggle").addEventListener("click", () => { historyOpen = true; renderHistory(); });
+      $("#history-close").addEventListener("click", () => { historyOpen = false; renderHistory(); });
+      $("#help-button").addEventListener("click", () => {
+        currentError = "";
+      addSystemMessage("COMANDOS: «ok» o «ya» inicia el giro; repítelo para detener. La bola se simula en la rueda completa, sin un número o sector elegido de antemano. Después, envía el resultado real (0–36) para compararlo con los cinco números alrededor de donde se detuvo la simulación.");
+        $("#message-input").focus();
+      });
+      window.addEventListener("online", updateNetwork);
+      window.addEventListener("offline", updateNetwork);
+
+      if (state.spins.some((spin) => spin.number === null)) {
+        state.spins = state.spins.filter((spin) => spin.number !== null);
+        state.awaitingActual = false;
+        state.messages.push({ role: "system", text: "Se cerró la pestaña durante una simulación; el giro incompleto no se contó.", html: "", time: new Date().toISOString() });
+        saveState();
+      }
+      render();
+      updateNetwork();
+      updateClock();
+      window.setInterval(updateClock, 1000);
+      updateBattery();
+    })();
+  </script>
+</body>
+</html>
