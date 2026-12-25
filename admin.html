@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f8f7f2">
+  <title>Administración | D’Martínez Esmeraldas</title>
+  <link rel="icon" href="/static/imagenes/logo2.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/admin.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/static/js/supabase-config.js"></script>
+  <script defer src="/static/js/admin.js"></script>
+</head>
+<body>
+  <main class="admin-shell">
+    <a class="admin-logo" href="/"><img src="/static/imagenes/logo2.png" alt="D’Martínez Esmeraldas"></a>
+    <section class="login-card" id="login-view">
+      <p class="eyebrow">ESPACIO PRIVADO</p><h1>Bienvenida/o</h1>
+      <p class="login-intro">Ingresa con la cuenta de administración de la tienda.</p>
+      <form id="login-form">
+        <label for="login-email">Correo electrónico</label><input id="login-email" type="email" autocomplete="username" required>
+        <label for="login-password">Contraseña</label><input id="login-password" type="password" autocomplete="current-password" required>
+        <button class="button button-primary" type="submit">Iniciar sesión</button>
+        <p class="login-error" id="login-error" role="alert"></p>
+      </form>
+      <a class="back-link" href="/">← Volver a la tienda</a>
+    </section>
+    <section class="setup-notice" id="setup-notice" hidden>
+      <p class="eyebrow">CONFIGURACIÓN PENDIENTE</p><h1>Conecta tu tienda</h1>
+      <p>Configura la URL pública y la clave <em>anon</em> de tu proyecto Supabase en <code>static/js/supabase-config.js</code>. Encontrarás el paso a paso en <code>README.md</code>.</p>
+      <a class="back-link" href="/">← Volver a la tienda</a>
+    </section>
+    <section class="dashboard" id="dashboard-view" hidden>
+      <header class="dashboard-header"><div><p class="eyebrow">D’MARTÍNEZ ESMERALDAS</p><h1>Tu tienda, a tu manera.</h1></div><button class="button button-quiet" id="logout-button" type="button">Cerrar sesión</button></header>
+      <div class="stats-grid" id="inventory-stats"></div>
+      <div class="dashboard-tabs" role="tablist"><button type="button" class="tab-button active" data-tab="inventory" role="tab" aria-selected="true">Inventario</button><button type="button" class="tab-button" data-tab="settings" role="tab" aria-selected="false">Datos de la tienda</button></div>
+      <section class="tab-panel" id="inventory-panel">
+        <div class="panel-heading"><div><p class="eyebrow">TU COLECCIÓN</p><h2>Inventario</h2></div><button class="button button-primary" id="new-product-button" type="button">+ Agregar producto</button></div>
+        <div class="inventory-list" id="inventory-list"><p class="loading-message">Cargando inventario…</p></div>
+      </section>
+      <section class="tab-panel" id="settings-panel" hidden>
+        <div class="panel-heading"><div><p class="eyebrow">PRESENCIA DE MARCA</p><h2>Datos de la tienda</h2></div></div>
+        <form class="settings-form" id="settings-form">
+          <label>Frase principal<textarea name="hero_title" rows="2" maxlength="100" required></textarea></label>
+          <label>Texto de portada<textarea name="hero_description" rows="3" maxlength="240" required></textarea></label>
+          <label>Apariencia de la tienda<select name="theme"><option value="light">Clara · logo para fondo claro</option><option value="dark">Oscura · logo para fondo oscuro</option></select></label>
+          <div class="form-row"><label>WhatsApp (código de país + número, solo dígitos)<input name="whatsapp" inputmode="numeric" placeholder="573001234567" required></label><label>Teléfono visible<input name="phone" type="tel"></label></div>
+          <label>Correo de contacto<input name="email" type="email"></label>
+          <div class="form-row"><label>Instagram (URL completa)<input name="instagram" type="url" placeholder="https://instagram.com/"></label><label>Facebook (URL completa)<input name="facebook" type="url" placeholder="https://facebook.com/"></label></div>
+          <button class="button button-primary" type="submit">Guardar información</button>
+        </form>
+      </section>
+    </section>
+  </main>
+  <dialog class="editor-dialog" id="product-editor">
+    <form id="product-form" class="editor-form">
+      <button class="dialog-close" id="close-editor" type="button" aria-label="Cerrar">×</button>
+      <p class="eyebrow">FICHA DE PRODUCTO</p><h2 id="editor-title">Nuevo producto</h2>
+      <input name="id" type="hidden">
+      <div class="form-row"><label>Nombre<input name="name" maxlength="100" required></label><label>Referencia<input name="reference" maxlength="32" required></label></div>
+      <div class="form-row"><label>Categoría<select name="category" required><option value="anillos">Anillos</option><option value="collares">Collares</option><option value="aretes">Aretes</option><option value="pulseras">Pulseras</option><option value="dijes">Dijes</option><option value="accesorios">Accesorios</option></select></label><label>Precio (COP)<input name="price" type="number" min="0" step="1" required></label></div>
+      <label>Descripción<textarea name="description" rows="3" maxlength="1000"></textarea></label>
+      <div class="form-row"><label>Material<input name="material" maxlength="120" placeholder="Oro amarillo de 18k"></label><label>Peso de esmeralda (quilates)<input name="gemstone_weight" type="number" min="0" step="0.01"></label></div>
+      <div class="form-row"><label>Talla (si aplica)<input name="size" maxlength="40"></label><label>Unidades disponibles<input name="stock" type="number" min="0" step="1" required></label></div>
+      <div class="check-row"><label><input name="featured" type="checkbox"> Mostrar en «De tu interés»</label><label><input name="visible" type="checkbox" checked> Visible en la tienda</label></div>
+      <fieldset class="photo-fieldset"><legend>Fotos del producto</legend><label class="upload-label">Agregar varias fotos<input id="photo-upload" type="file" accept="image/jpeg,image/png,image/webp" multiple><span>JPG, PNG o WebP. La imagen principal va primero.</span></label><div id="photo-list" class="photo-list"></div></fieldset>
+      <div class="editor-actions"><button class="button button-quiet" id="cancel-editor" type="button">Cancelar</button><button class="button button-primary" type="submit">Guardar producto</button></div>
+      <p class="form-feedback" id="product-feedback" role="status"></p>
+    </form>
+  </dialog>
+  <div class="toast" id="admin-toast" role="status" aria-live="polite"></div>
+</body>
+</html>

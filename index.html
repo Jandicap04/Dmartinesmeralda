@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f2">
+  <meta name="description" content="Joyería colombiana con esmeraldas seleccionadas. Descubre piezas únicas de D’Martínez Esmeraldas y compra directamente por WhatsApp.">
+  <meta property="og:title" content="D’Martínez Esmeraldas | Joyería colombiana">
+  <meta property="og:description" content="Piezas únicas con esmeraldas colombianas, creadas para acompañarte siempre.">
+  <meta property="og:type" content="website">
+  <title>D’Martínez Esmeraldas | Joyería colombiana</title>
+  <link rel="icon" href="/static/imagenes/logo2.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/joyeria.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/static/js/supabase-config.js"></script>
+  <script defer src="/static/js/joyeria.js"></script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "JewelryStore",
+      "name": "D’Martínez Esmeraldas",
+      "description": "Joyería y accesorios con esmeraldas colombianas",
+      "priceRange": "$$"
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#catalogo">Saltar al catálogo</a>
+  <header class="site-header">
+    <a class="brand" href="#inicio" aria-label="D’Martínez Esmeraldas, inicio">
+      <img src="/static/imagenes/logo2.png" data-brand-logo alt="Logotipo de D’Martínez Esmeraldas">
+    </a>
+    <nav class="main-nav" aria-label="Navegación principal">
+      <a href="#interes">De tu interés</a>
+      <a href="#catalogo">Nuestros productos</a>
+    </nav>
+    <a class="header-cta" href="#catalogo">Explorar colección <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main>
+    <section class="hero" id="inicio">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> ESENCIA COLOMBIANA · JOYAS CON HISTORIA</p>
+        <h1 id="hero-title">Una joya única,<br><em>como tu historia.</em></h1>
+        <p class="hero-intro" id="hero-description">Esmeraldas colombianas y diseño atemporal. Piezas especiales para celebrar eso que te hace irrepetible.</p>
+        <a class="button button-dark" href="#catalogo">Descubre la colección <span aria-hidden="true">→</span></a>
+        <div class="hero-note"><span class="note-mark">✳</span><span>Hecho para perdurar.<br>Elegido para ti.</span></div>
+      </div>
+      <div class="hero-visual" role="img" aria-label="Joyería con esmeraldas colombianas">
+        <div class="hero-image"></div>
+        <div class="hero-caption"><span>PIEZAS CON ORIGEN</span><span>BOYACÁ, COLOMBIA&nbsp; ✳</span></div>
+        <div class="hero-seal"><span>VERDE</span><b>✳</b><span>ETERNO</span></div>
+      </div>
+      <div class="hero-bottom"><span>01 — 03</span><span class="hero-line"></span><span>Una tradición que brilla contigo</span></div>
+    </section>
+
+    <section class="trust-strip" aria-label="Nuestro compromiso">
+      <p><span>✳</span> Esmeraldas colombianas</p>
+      <p><span>✦</span> Atención personalizada</p>
+      <p><span>↗</span> Compra fácil por WhatsApp</p>
+    </section>
+
+    <section class="section featured-section" id="interes">
+      <div class="section-heading">
+        <div><p class="eyebrow">SELECCIÓN DE LA CASA</p><h2>De tu <em>interés</em></h2></div>
+        <p class="section-description">Piezas favoritas y nuevos hallazgos, elegidos para sorprenderte.</p>
+      </div>
+      <div class="product-grid featured-grid" id="featured-products">
+        <p class="loading-message">Descubriendo piezas especiales…</p>
+      </div>
+    </section>
+
+    <section class="catalog-section" id="catalogo">
+      <div class="section catalog-inner">
+        <div class="section-heading catalog-heading">
+          <div><p class="eyebrow">ENCUENTRA TU PIEZA</p><h2>Nuestros <em>productos</em></h2></div>
+          <p class="section-description">Cada detalle tiene su propia historia. Encuentra la tuya.</p>
+        </div>
+        <div class="catalog-controls">
+          <label class="search-box"><span aria-hidden="true">⌕</span><span class="visually-hidden">Buscar productos</span><input id="product-search" type="search" placeholder="Buscar una joya…" autocomplete="off"></label>
+          <div class="filter-list" id="category-filters" aria-label="Filtrar por categoría">
+            <button class="filter-button active" type="button" data-category="todos">Todo</button>
+            <button class="filter-button" type="button" data-category="anillos">Anillos</button>
+            <button class="filter-button" type="button" data-category="collares">Collares</button>
+            <button class="filter-button" type="button" data-category="aretes">Aretes</button>
+            <button class="filter-button" type="button" data-category="pulseras">Pulseras</button>
+            <button class="filter-button" type="button" data-category="dijes">Dijes</button>
+            <button class="filter-button" type="button" data-category="accesorios">Accesorios</button>
+          </div>
+        </div>
+        <p class="demo-note" id="connection-notice" hidden>Productos de muestra: conecta tu proyecto Supabase para publicar el catálogo real y recibir pedidos.</p>
+        <p class="results-count" id="results-count" aria-live="polite"></p>
+        <div class="product-grid" id="all-products">
+          <p class="loading-message">Cargando nuestra colección…</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="story-section">
+      <div class="story-photo" role="img" aria-label="Detalle de una esmeralda colombiana"></div>
+      <div class="story-copy">
+        <p class="eyebrow">EL VERDE QUE NOS IDENTIFICA</p>
+        <h2>De nuestra tierra,<br><em>para acompañarte.</em></h2>
+        <p>El carácter profundo de una esmeralda colombiana, la calidez de un detalle hecho con intención. Seleccionamos cada pieza pensando en los momentos que merece guardar.</p>
+        <a href="#catalogo" class="text-link">Encuentra la tuya <span aria-hidden="true">→</span></a>
+        <span class="story-flower" aria-hidden="true">✳</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="contacto">
+    <div class="footer-main">
+      <div class="footer-brand"><img src="/static/imagenes/logo2.png" data-brand-logo alt="" loading="lazy"><p>Joyas para momentos<br>que se quedan contigo.</p></div>
+      <div><p class="footer-label">HABLEMOS</p><a id="footer-phone" href="#">Escríbenos por WhatsApp</a><a id="footer-email" href="mailto:">Correo electrónico</a></div>
+      <div><p class="footer-label">SÍGUENOS</p><a id="footer-instagram" href="#" target="_blank" rel="noopener noreferrer" hidden>Instagram ↗</a><a id="footer-facebook" href="#" target="_blank" rel="noopener noreferrer" hidden>Facebook ↗</a></div>
+      <div><p class="footer-label">DESCUBRE</p><a href="#interes">De tu interés</a><a href="#catalogo">Nuestros productos</a></div>
+    </div>
+    <div class="footer-bottom"><span>© <span id="current-year"></span> D’Martínez Esmeraldas</span><a class="admin-link" href="/admin">Acceso administrador</a></div>
+  </footer>
+
+  <dialog class="product-dialog" id="product-dialog" aria-labelledby="detail-name">
+    <button class="dialog-close" type="button" aria-label="Cerrar detalle">×</button>
+    <div id="product-detail"></div>
+  </dialog>
+  <div class="toast" id="store-toast" role="status" aria-live="polite"></div>
+</body>
+</html>
