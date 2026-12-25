@@ -1,11 +1,14 @@
+import { supabase } from "../../utils/supabase.js";
+
 (() => {
-  const storageBucket = "product-images";
+  const storageBucket = "jewelry-product-images";
   const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
   const maxImageSize = 8 * 1024 * 1024;
   const maxProductPhotos = 8;
   const byId = (id) => document.getElementById(id);
   let client;
   let products = [];
+  let categories = [];
   let currentSettings = {};
   let editorPhotos = [];
   let removedPhotoIds = [];
@@ -52,7 +55,7 @@
       return;
     }
     try {
-      const { data, error } = await client.rpc("is_store_admin");
+      const { data, error } = await client.rpc("jewelry_is_store_admin");
       if (error) throw error;
       if (data !== true) {
         await client.auth.signOut();
@@ -98,21 +101,44 @@
   }
 
   async function loadDashboard() {
-    const [productResult, settingsResult] = await Promise.all([
+    const [productResult, imageResult, categoryResult, settingsResult] = await Promise.all([
       client.from("products")
-        .select("id, name, reference, category, price, stock, featured, visible, images:product_images(id, image_url, storage_path, display_order, is_primary)")
+        .select("id, name, slug, sku, category_id, description, price, stock, image_url, is_featured, is_active, material, gemstone_weight, size, created_at")
         .order("created_at", { ascending: false }),
-      client.from("store_settings").select("value").eq("key", "storefront").maybeSingle()
+      client.from("product_images")
+        .select("id, product_id, image_url, storage_path, display_order, is_primary")
+        .order("display_order", { ascending: true }),
+      client.from("categories")
+        .select("id, name, slug, sort_order, is_active")
+        .order("sort_order", { ascending: true }),
+      client.from("jewelry_store_settings").select("value").eq("key", "storefront").maybeSingle()
     ]);
     if (productResult.error) throw productResult.error;
+    if (imageResult.error) throw imageResult.error;
+    if (categoryResult.error) throw categoryResult.error;
     if (settingsResult.error) throw settingsResult.error;
-    products = (productResult.data || []).map((product) => ({
-      ...product,
-      images: [...(product.images || [])].sort((a, b) =>
+    categories = categoryResult.data || [];
+    const categoryById = new Map(categories.map((category) => [String(category.id), category]));
+    products = (productResult.data || []).map((row) => {
+      const category = categoryById.get(String(row.category_id));
+      const images = (imageResult.data || []).filter((image) => String(image.product_id) === String(row.id));
+      if (!images.length && row.image_url) {
+        images.push({ image_url: row.image_url, display_order: 0, is_primary: true });
+      }
+      return {
+      ...row,
+      reference: row.sku || `DM-${row.id}`,
+      category: category?.slug || "accesorios",
+      category_name: category?.name || "Accesorios",
+      featured: row.is_featured,
+      visible: row.is_active,
+      images: images.sort((a, b) =>
         Number(b.is_primary) - Number(a.is_primary) || a.display_order - b.display_order
       )
-    }));
+      };
+    });
     currentSettings = settingsResult.data?.value || {};
+    populateCategoryOptions();
     renderInventory();
     renderStats();
     populateSettings();
@@ -139,6 +165,26 @@
     });
   }
 
+  function populateCategoryOptions(selected = "") {
+    const select = byId("product-form").elements.category;
+    select.replaceChildren();
+    categories.forEach((category) => {
+      const option = document.createElement("option");
+      option.value = category.slug;
+      option.textContent = category.name;
+      select.append(option);
+    });
+    if (selected) select.value = selected;
+  }
+
+  function slugify(value) {
+    return value.normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("es")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
   function renderInventory() {
     const list = byId("inventory-list");
     list.replaceChildren();
@@ -157,7 +203,7 @@
       image.alt = "";
       image.loading = "lazy";
       image.src = safeImage(product.images[0]?.image_url);
-      image.onerror = () => { image.onerror = null; image.src = "/static/imagenes/logo2.png"; };
+      image.onerror = () => { image.onerror = null; image.src = "/logo2.png"; };
       const name = document.createElement("div");
       name.className = "inventory-name";
       const title = document.createElement("strong");
@@ -212,8 +258,8 @@
       return;
     }
     try {
-      const { error } = await client.rpc("record_sale", {
-        p_product_id: product.id,
+      const { error } = await client.rpc("jewelry_record_sale", {
+        p_product_id: Number(product.id),
         p_quantity: quantity
       });
       if (error) throw error;
@@ -230,7 +276,7 @@
   async function toggleVisibility(product) {
     try {
       const { error } = await client.from("products")
-        .update({ visible: !product.visible })
+        .update({ is_active: !product.visible })
         .eq("id", product.id);
       if (error) throw error;
       await loadDashboard();
@@ -271,7 +317,8 @@
     form.elements.id.value = product?.id || "";
     form.elements.name.value = product?.name || "";
     form.elements.reference.value = product?.reference || "";
-    form.elements.category.value = product?.category || "anillos";
+    populateCategoryOptions(product?.category || categories[0]?.slug || "");
+    form.elements.category.value = product?.category || categories[0]?.slug || "";
     form.elements.description.value = product?.description || "";
     form.elements.material.value = product?.material || "";
     form.elements.gemstone_weight.value = product?.gemstone_weight ?? "";
@@ -454,18 +501,24 @@
     try {
       ensurePrimaryPhoto();
       const data = new FormData(form);
+      const category = categories.find((item) => item.slug === String(data.get("category")));
+      if (!category) throw new Error("Selecciona una categoría válida.");
+      const reference = String(data.get("reference")).trim();
+      const existingProduct = products.find((product) => String(product.id) === String(form.elements.id.value));
       const payload = {
         name: String(data.get("name")).trim(),
-        reference: String(data.get("reference")).trim(),
-        category: String(data.get("category")),
+        slug: existingProduct?.slug || `${slugify(String(data.get("name")))}-${slugify(reference)}`,
+        sku: reference,
+        category_id: Number(category.id),
         description: String(data.get("description") || "").trim(),
         material: String(data.get("material") || "").trim(),
         gemstone_weight: data.get("gemstone_weight") ? Number(data.get("gemstone_weight")) : null,
         size: String(data.get("size") || "").trim(),
         price: Number(data.get("price")),
         stock: Number(data.get("stock")),
-        featured: form.elements.featured.checked,
-        visible: form.elements.visible.checked
+        is_featured: form.elements.featured.checked,
+        is_active: form.elements.visible.checked,
+        image_url: existingProduct?.image_url || "/logo2.png"
       };
       if (!Number.isSafeInteger(payload.price) || payload.price < 0 ||
           !Number.isSafeInteger(payload.stock) || payload.stock < 0) {
@@ -502,6 +555,11 @@
         const { error } = await client.from("product_images").upsert(imageRows);
         if (error) throw error;
       }
+      const primaryImage = editorPhotos.find((photo) => photo.primary)?.image_url || "/logo2.png";
+      const { error: primaryError } = await client.from("products")
+        .update({ image_url: primaryImage })
+        .eq("id", productId);
+      if (primaryError) throw primaryError;
       savedPhotos = true;
       const removedPaths = products.find((product) => product.id === productId)?.images
         .filter((image) => removedPhotoIds.includes(image.id))
@@ -573,7 +631,7 @@
     values.whatsapp = whatsapp;
     setBusy(submit, true, "Guardando…");
     try {
-      const { error } = await client.from("store_settings").upsert({
+      const { error } = await client.from("jewelry_store_settings").upsert({
         key: "storefront",
         value: values
       }, { onConflict: "key" });
@@ -603,23 +661,22 @@
   }
 
   function safeImage(url) {
-    if (typeof url !== "string") return "/static/imagenes/logo2.png";
+    if (typeof url !== "string") return "/logo2.png";
     try {
       const parsed = new URL(url, window.location.origin);
-      return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : "/static/imagenes/logo2.png";
+      return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : "/logo2.png";
     } catch {
-      return "/static/imagenes/logo2.png";
+      return "/logo2.png";
     }
   }
 
   function init() {
     initTabs();
-    const config = window.DMARTINEZ_CONFIG || {};
-    if (!window.supabase?.createClient || !config.supabaseUrl || !config.supabaseAnonKey) {
+    if (!supabase) {
       visibleView("setup");
       return;
     }
-    client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+    client = supabase;
     byId("login-form").addEventListener("submit", login);
     byId("logout-button").addEventListener("click", async () => {
       const { error } = await client.auth.signOut();

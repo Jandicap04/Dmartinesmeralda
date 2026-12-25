@@ -1,55 +1,90 @@
 # D’Martínez Esmeraldas
 
-Tienda estática optimizada para móvil, conectada a Supabase para catálogo, inventario, autenticación del administrador y almacenamiento de fotos.
+Tienda adaptable a celular y computador, conectada al proyecto Supabase existente para catálogo, inventario, autenticación del administrador y almacenamiento de fotos. La página Retro Sync se conserva en `/retro-sync`.
 
-## Vista local
+## Ejecutar en local
 
-1. Instala Python 3 si todavía no está instalado.
-2. Abre PowerShell en la carpeta de este proyecto.
-3. Ejecuta `python app.py`.
-4. Visita `http://127.0.0.1:8000`. El panel está en `http://127.0.0.1:8000/admin`.
+1. Instala Node.js 20.19 o superior.
+2. Crea un archivo `.env` en la raíz, tomando `.env.example` como referencia:
 
-El servidor incluido es solo para desarrollo. La base de datos, el acceso y las imágenes se administran en Supabase.
-
-## Crear el proyecto de Supabase
-
-1. Crea un proyecto en [supabase.com](https://supabase.com/).
-2. En **SQL Editor**, crea una consulta, pega el contenido de `supabase/schema.sql` y ejecútala. Esto crea las tablas, las políticas de seguridad, un depósito público de solo lectura con escrituras restringidas al administrador y seis productos de muestra.
-3. En **Project Settings → API**, copia la **Project URL** y la clave pública **anon / publishable**. En `static/js/supabase-config.js`, asígnalas a `supabaseUrl` y `supabaseAnonKey`.
-   - La clave `anon`/publishable es pública y está diseñada para estar en el navegador; las políticas RLS restringen los cambios a administradores.
-   - Nunca pongas la clave `service_role`, contraseñas ni secretos en este archivo.
-4. En **Authentication → Settings**, desactiva el registro público de usuarios.
-5. En **Authentication → Users**, crea el usuario de administración con su correo y contraseña. No hay formulario de registro en la tienda.
-6. Copia el UUID de ese usuario y, en **SQL Editor**, autoriza únicamente esa cuenta:
-
-   ```sql
-   insert into public.store_admins (user_id)
-   values ('PEGA-AQUI-EL-UUID-DEL-USUARIO');
+   ```env
+   VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=tu-clave-publishable
    ```
 
-7. Guarda la configuración, recarga la página y entra por **Acceso administrador**. En **Datos de la tienda**, registra el WhatsApp en formato internacional (solo números), los datos de contacto y el texto de portada. Desde **Apariencia de la tienda** puedes escoger el tema claro u oscuro; se usa automáticamente la variante de logo correspondiente.
+3. En PowerShell, desde la carpeta del proyecto:
 
-Las imágenes de muestra son externas. Sin conexión a Supabase, la portada muestra seis productos de demostración claramente identificados. Desde el panel puedes subir fotos JPG, PNG o WebP; se redimensionan y comprimen en el navegador, se guardan en Supabase y se pueden reordenar o elegir como foto principal.
+   ```powershell
+   npm install
+   npm run dev
+   ```
 
-## Publicar
+4. Abre la dirección local de Vite. La tienda está en `/`, el panel en `/admin` y Retro Sync en `/retro-sync`.
 
-1. Configura y prueba primero Supabase con las instrucciones anteriores.
-2. Publica `index.html`, `admin.html` y la carpeta `static/` en un alojamiento de sitios estáticos, como Netlify o Vercel. No subas un archivo `.env` ni claves privadas.
-3. Abre el dominio HTTPS que te asigne el proveedor, comprueba el catálogo y prueba `/admin`.
-4. En Supabase, configura las URL permitidas de **Authentication → URL Configuration** con el dominio publicado.
-5. Mantén esta tienda en su repositorio dedicado. No publiques el repositorio padre `C:\Users\tatia`: abarca archivos personales fuera del proyecto. Configura el remoto de Git únicamente en la carpeta de esta tienda.
+`.env` no se debe subir a Git. La clave publishable está diseñada para estar en el navegador; nunca uses la clave `service_role` en el frontend.
 
-El dominio personalizado, el proyecto de Supabase y las cuentas de alojamiento se configuran con las cuentas de su propietario; no están incluidos en el código.
+## Configurar Supabase
+
+La migración de joyería está en [`supabase/jewelry_schema.sql`](supabase/jewelry_schema.sql). Ejecútala en **SQL Editor** del proyecto Supabase antes de abrir la tienda. Conserva los productos y categorías existentes, agrega detalles de joyería y fotos, y crea el control de acceso para el administrador. Configura RLS para que el público solo lea productos y categorías activos y únicamente el administrador pueda modificarlos.
+
+> La migración reemplaza las políticas RLS existentes en `public.products` y `public.categories`. No borra las filas de productos ni categorías.
+
+1. En **Authentication → Settings**, desactiva el registro público.
+2. En **Authentication → Users**, crea el usuario administrador con correo y contraseña.
+3. Cambia el correo en el siguiente bloque y ejecútalo en **SQL Editor**. Si el correo aún no está registrado, el bloque falla sin otorgar acceso:
+
+   ```sql
+   do $$
+   declare
+     v_admin_id uuid;
+   begin
+     select id into v_admin_id
+     from auth.users
+     where lower(email) = lower('admin@tudominio.com')
+     order by created_at desc
+     limit 1;
+
+     if v_admin_id is null then
+       raise exception 'No existe ese usuario en Authentication → Users.';
+     end if;
+
+     insert into public.jewelry_store_admins (user_id)
+     values (v_admin_id)
+     on conflict (user_id) do nothing;
+   end;
+   $$;
+   ```
+
+4. Configura las URL permitidas en **Authentication → URL Configuration** para desarrollo y para el dominio publicado.
+5. Entra por **Acceso administrador**. En **Datos de la tienda**, define el WhatsApp en formato internacional (solo dígitos), contacto y texto de portada. **Apariencia de la tienda** permite elegir modo claro u oscuro y cambia la variante del logo.
+
+Para cambiar el tema desde SQL Editor, ejecuta este bloque con `"dark"` o `"light"`:
+
+```sql
+update public.jewelry_store_settings
+set value = jsonb_set(value, '{theme}', '"dark"'::jsonb, true)
+where key = 'storefront';
+```
+
+La migración mantiene el catálogo que ya existe en Supabase, añade las categorías que falten y copia las imágenes principales actuales a la galería. Desde el panel se pueden subir hasta ocho fotos JPG, PNG o WebP por producto; se optimizan en el navegador y se almacenan en Supabase Storage.
+
+## Publicar en Vercel
+
+El `vercel.json` de la raíz compila este proyecto con `npm run build` y publica `dist`. En **Project Settings → Environment Variables**, agrega `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`; no subas `.env`. Tras publicar, verifica `/`, `/admin` y `/retro-sync`.
 
 ## Usar el panel
 
-- **Agregar producto:** nombre, referencia, categoría, descripción, material, peso en quilates, talla, precio y unidades.
-- **Fotos:** selecciona varias; usa las flechas para ordenarlas, «Elegir principal» para escoger la portada y «Quitar» para retirar una foto. Se permiten hasta ocho imágenes por producto.
-- **De tu interés:** activa esa casilla para que la pieza aparezca entre las destacadas.
-- **Registrar venta:** indica una cantidad entera. Supabase valida la disponibilidad y no deja que el inventario quede negativo.
-- **Ocultar / mostrar:** conserva el producto en el panel sin publicarlo u ofrece volver a publicarlo.
+- **Agregar producto:** nombre, referencia, categoría, descripción, material, quilates, talla, precio y unidades.
+- **Fotos:** selecciona varias; cambia el orden con las flechas, elige la principal o quita fotos.
+- **De tu interés:** activa la casilla para destacar la pieza.
+- **Registrar venta:** escribe una cantidad entera. Supabase valida el inventario y no permite cantidades negativas.
+- **Ocultar / mostrar:** conserva el producto en el inventario sin publicarlo u ofrece volver a mostrarlo.
 - **Eliminar:** pide confirmación antes de borrar el producto y sus referencias de fotos.
-- **Datos de la tienda:** cambia la frase de portada, el WhatsApp y los datos de contacto.
-- **Cerrar sesión:** invalida la sesión de administración en Supabase.
+- **Datos de la tienda:** edita portada, WhatsApp, contacto y tema.
+- **Cerrar sesión:** invalida la sesión de administración.
 
-Los productos agotados siguen apareciendo en la tienda con la etiqueta «Agotado» y sin opción de compra. Los datos de inventario se comparten en tiempo real mediante la base de datos en la nube.
+Los productos sin unidades muestran «Agotado» y no permiten iniciar una compra. Los cambios del catálogo se comparten mediante Supabase.
+
+## Retro Sync
+
+Se conserva la página original, ahora disponible en `/retro-sync`. Su estado se guarda en el almacenamiento local del navegador. No forma parte del catálogo ni usa las tablas de joyería.

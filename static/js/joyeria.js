@@ -1,3 +1,5 @@
+import { supabase } from "../../utils/supabase.js";
+
 (() => {
   const categories = ["anillos", "collares", "aretes", "pulseras", "dijes", "accesorios"];
   const categoryLabels = {
@@ -8,7 +10,7 @@
     dijes: "Dijes",
     accesorios: "Accesorios"
   };
-  const fallbackImage = "/static/imagenes/logo2.png";
+  const fallbackImage = "/logo2.png";
   const demoProducts = [
     {
       id: "demo-1", name: "Anillo Luz de Muzo", reference: "DM-001", category: "anillos",
@@ -55,6 +57,7 @@
   ];
   let client;
   let products = [];
+  let storeCategories = [];
   let settings = {};
   let activeCategory = "todos";
   let toastTimer;
@@ -115,10 +118,10 @@
     document.documentElement.dataset.theme = selectedTheme;
     const logo = selectedTheme === "dark" ? "logo1.png" : "logo2.png";
     document.querySelectorAll("[data-brand-logo]").forEach((image) => {
-      image.src = `/static/imagenes/${logo}`;
+      image.src = `/${logo}`;
     });
     const favicon = document.querySelector('link[rel="icon"]');
-    if (favicon) favicon.href = `/static/imagenes/${logo}`;
+    if (favicon) favicon.href = `/${logo}`;
   }
 
   function validSocialUrl(value) {
@@ -136,22 +139,71 @@
     link.hidden = !url;
   }
 
+  function updateCategoryFilters(categories) {
+    const filters = byId("category-filters");
+    filters.replaceChildren();
+    const all = document.createElement("button");
+    all.type = "button";
+    all.className = "filter-button";
+    all.dataset.category = "todos";
+    all.textContent = "Todo";
+    all.setAttribute("aria-pressed", "false");
+    filters.append(all);
+    categories.forEach((category) => {
+      categoryLabels[category.slug] = category.name;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "filter-button";
+      button.dataset.category = category.slug;
+      button.textContent = category.name;
+      button.setAttribute("aria-pressed", "false");
+      filters.append(button);
+    });
+    activeCategory = "todos";
+    all.classList.add("active");
+    all.setAttribute("aria-pressed", "true");
+  }
+
   async function loadStore() {
-    const [productResult, settingResult] = await Promise.all([
+    const [productResult, imageResult, categoryResult, settingResult] = await Promise.all([
       client.from("products")
-        .select("id, name, reference, category, description, price, stock, material, gemstone_weight, size, featured, images:product_images(id, image_url, display_order, is_primary)")
-        .eq("visible", true)
+        .select("id, name, slug, sku, category_id, description, price, stock, image_url, is_featured, is_active, material, gemstone_weight, size, created_at")
+        .eq("is_active", true)
         .order("created_at", { ascending: false }),
-      client.from("store_settings").select("value").eq("key", "storefront").maybeSingle()
+      client.from("product_images")
+        .select("id, product_id, image_url, storage_path, display_order, is_primary")
+        .order("display_order", { ascending: true }),
+      client.from("categories")
+        .select("id, name, slug, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true }),
+      client.from("jewelry_store_settings").select("value").eq("key", "storefront").maybeSingle()
     ]);
     if (productResult.error) throw productResult.error;
+    if (imageResult.error) throw imageResult.error;
+    if (categoryResult.error) throw categoryResult.error;
     if (settingResult.error) throw settingResult.error;
-    products = (productResult.data || []).map((product) => ({
-      ...product,
-      images: [...(product.images || [])].sort((a, b) =>
+    storeCategories = categoryResult.data || [];
+    updateCategoryFilters(storeCategories);
+    const categoryById = new Map(storeCategories.map((category) => [String(category.id), category]));
+    products = (productResult.data || []).map((row) => {
+      const category = categoryById.get(String(row.category_id));
+      const images = (imageResult.data || []).filter((image) => String(image.product_id) === String(row.id));
+      if (!images.length && row.image_url) {
+        images.push({ image_url: row.image_url, display_order: 0, is_primary: true });
+      }
+      return {
+      ...row,
+      reference: row.sku || `DM-${row.id}`,
+      category: category?.slug || "accesorios",
+      category_name: category?.name || "Accesorios",
+      featured: row.is_featured,
+      visible: row.is_active,
+      images: images.sort((a, b) =>
         Number(b.is_primary) - Number(a.is_primary) || a.display_order - b.display_order
       )
-    }));
+      };
+    });
     settings = settingResult.data?.value || {};
     setTheme(settings.theme);
     byId("connection-notice").hidden = true;
@@ -185,7 +237,7 @@
     info.className = "product-info";
     const category = document.createElement("p");
     category.className = "product-category";
-    category.textContent = categoryLabels[product.category] || product.category;
+    category.textContent = product.category_name || categoryLabels[product.category] || product.category;
     const name = document.createElement("h3");
     name.textContent = product.name;
     const meta = document.createElement("div");
@@ -225,7 +277,7 @@
     const query = byId("product-search").value.trim().toLocaleLowerCase("es");
     const visibleProducts = products.filter((product) => {
       const matchesCategory = activeCategory === "todos" || product.category === activeCategory;
-      const haystack = `${product.name} ${product.reference} ${product.description || ""} ${product.category}`.toLocaleLowerCase("es");
+      const haystack = `${product.name} ${product.reference} ${product.description || ""} ${product.category_name || product.category}`.toLocaleLowerCase("es");
       return matchesCategory && haystack.includes(query);
     });
     grid.replaceChildren();
@@ -284,7 +336,7 @@
     copy.className = "detail-copy";
     const category = document.createElement("p");
     category.className = "product-category";
-    category.textContent = categoryLabels[product.category] || product.category;
+    category.textContent = product.category_name || categoryLabels[product.category] || product.category;
     const name = document.createElement("h2");
     name.id = "detail-name";
     name.textContent = product.name;
@@ -366,8 +418,7 @@
     byId("product-dialog").addEventListener("click", (event) => {
       if (event.target === byId("product-dialog")) byId("product-dialog").close();
     });
-    const config = window.DMARTINEZ_CONFIG || {};
-    if (!window.supabase?.createClient || !config.supabaseUrl || !config.supabaseAnonKey) {
+    if (!supabase) {
       products = demoProducts;
       settings = { theme: "light" };
       setTheme(settings.theme);
@@ -376,7 +427,7 @@
       renderCatalog();
       return;
     }
-    client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+    client = supabase;
     loadStore().catch((error) => {
       console.error("No fue posible cargar la tienda:", error);
       showSetupMessage("No pudimos cargar la colección. Revisa la configuración de Supabase y vuelve a intentarlo.");

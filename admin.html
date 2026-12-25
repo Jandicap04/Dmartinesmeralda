@@ -6,18 +6,16 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f8f7f2">
   <title>Administración | D’Martínez Esmeraldas</title>
-  <link rel="icon" href="/static/imagenes/logo2.png" type="image/png">
+  <link rel="icon" href="/logo2.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/admin.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/static/js/supabase-config.js"></script>
-  <script defer src="/static/js/admin.js"></script>
+  <script type="module" src="/static/js/admin.js"></script>
 </head>
 <body>
   <main class="admin-shell">
-    <a class="admin-logo" href="/"><img src="/static/imagenes/logo2.png" alt="D’Martínez Esmeraldas"></a>
+    <a class="admin-logo" href="/"><img src="/logo2.png" alt="D’Martínez Esmeraldas"></a>
     <section class="login-card" id="login-view">
       <p class="eyebrow">ESPACIO PRIVADO</p><h1>Bienvenida/o</h1>
       <p class="login-intro">Ingresa con la cuenta de administración de la tienda.</p>
@@ -31,7 +29,7 @@
     </section>
     <section class="setup-notice" id="setup-notice" hidden>
       <p class="eyebrow">CONFIGURACIÓN PENDIENTE</p><h1>Conecta tu tienda</h1>
-      <p>Configura la URL pública y la clave <em>anon</em> de tu proyecto Supabase en <code>static/js/supabase-config.js</code>. Encontrarás el paso a paso en <code>README.md</code>.</p>
+      <p>Configura <code>VITE_SUPABASE_URL</code> y <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> en tu archivo local <code>.env</code>. Encontrarás el paso a paso en <code>README.md</code>.</p>
       <a class="back-link" href="/">← Volver a la tienda</a>
     </section>
     <section class="dashboard" id="dashboard-view" hidden>
